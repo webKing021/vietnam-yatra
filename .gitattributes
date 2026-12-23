@@ -1,0 +1,10 @@
+# Keep Unix line endings in every checkout, whatever Git's own setting on the PC says.
+# Without this, Windows Git converts files and the format check fails.
+* text=auto eol=lf
+
+# Binary files, never converted
+*.png binary
+*.ico binary
+*.jpg binary
+*.woff binary
+*.woff2 binary

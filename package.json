@@ -1,0 +1,50 @@
+{
+  "name": "vietnam-yatra",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An offline trip planner for the whole family, in English and Gujarati, with a guide to Vietnam",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0 <23"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test --grep-invert @screens",
+    "screens": "npm run build && playwright test --grep @screens --project=android --workers=1",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-gujarati": "5.3.0",
+    "@fontsource/be-vietnam-pro": "5.3.0",
+    "@fontsource/shrikhand": "5.3.0",
+    "@preact/signals": "2.11.4",
+    "preact": "11.1.1",
+    "preact-iso": "2.12.2",
+    "workbox-window": "7.4.1"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.64.1",
+    "@preact/preset-vite": "2.10.6",
+    "@vite-pwa/assets-generator": "2.0.0",
+    "eslint": "10.14.0",
+    "globals": "17.13.0",
+    "happy-dom": "21.0.4",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vite": "8.3.5",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.0.5",
+    "workbox-build": "7.4.1"
+  }
+}

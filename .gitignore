@@ -1,0 +1,18 @@
+# Packages and build output
+node_modules/
+dist/
+dev-dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets, and trip files saved from the app
+*-trip.txt
+.env
+.env.*
+!.env.example
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db

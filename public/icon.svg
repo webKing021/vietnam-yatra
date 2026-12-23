@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Yatra</title>
+  <!-- The Gujarati letter ય, which begins યાત્રા (journey), drawn as a road. Its last stroke is
+       the runway, with a plane leaving over the sun. Everything that matters sits inside
+       the central circle Android may crop to. -->
+  <path fill="#F0A81C" d="M0 0h512v512H0z"/>
+  <path fill="#F5B83F" d="M256 250L816 250 805 359ZM256 250L773 464 722 561ZM256 250L652 646 567 716ZM256 250L470 767 365 799ZM256 250L256 810 147 799ZM256 250L42 767 -55 716ZM256 250L-140 646 -210 561ZM256 250L-261 464 -293 359ZM256 250L-304 250 -293 141ZM256 250L-261 36 -210 -61ZM256 250L-140 -146 -55 -216ZM256 250L42 -267 147 -299ZM256 250L256 -310 365 -299ZM256 250L470 -267 567 -216ZM256 250L652 -146 722 -61ZM256 250L773 36 805 141Z"/>
+  <circle cx="256" cy="256" r="176" fill="#D93A26"/>
+  <g transform="translate(-8 14)" stroke-linecap="round" stroke-linejoin="round">
+    <g fill="none" stroke="#FFF8EA" stroke-width="86">
+      <path d="M150 158C232 128 262 216 158 246C158 336 246 352 332 292M332 205V352Q332 384 372 366"/>
+      <path transform="translate(332 122)" fill="#FFF8EA" stroke-width="20" d="M0-50C9-50 12-36 12-24L54 8V24L12 13 9 34 24 46V57L0 50-24 57V46L-9 34-12 13-54 24V8L-12-24C-12-36-9-50 0-50Z"/>
+    </g>
+    <path fill="none" stroke="#1D2554" stroke-width="66" d="M150 158C232 128 262 216 158 246C158 336 246 352 332 292M332 205V352Q332 384 372 366"/>
+    <path fill="none" stroke="#FFF8EA" stroke-width="9" stroke-dasharray="20 20" stroke-linecap="butt" d="M150 158C232 128 262 216 158 246C158 336 246 352 332 292"/>
+    <path fill="none" stroke="#FFF8EA" stroke-width="9" stroke-dasharray="20 20" stroke-linecap="butt" d="M332 197V352Q332 384 372 366"/>
+    <path transform="translate(332 122)" fill="#1D2554" stroke="#FFF8EA" stroke-width="16" paint-order="stroke" d="M0-50C9-50 12-36 12-24L54 8V24L12 13 9 34 24 46V57L0 50-24 57V46L-9 34-12 13-54 24V8L-12-24C-12-36-9-50 0-50Z"/>
+  </g>
+</svg>

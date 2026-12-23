@@ -1,0 +1,4766 @@
+/*
+  Design concept: Vietnamese travel posters, screen-printed on warm rice paper.
+
+  - Flat layers of colour and banded skies, never soft gradients.
+  - Each screen owns one strong colour, so it can be recognised without reading.
+  - Shrikhand, a bold Gujarati poster face, for big moments. Noto Sans Gujarati for reading
+    Gujarati, and Be Vietnam Pro for reading English and Vietnamese.
+  - English by default. One switch in the top corner turns every screen into Gujarati.
+  - Things from the real trip are drawn as themselves: shop signs, banknotes, show-cards.
+*/
+
+/* Only the Gujarati subset is bundled, so the app stays small and works offline. */
+@font-face {
+  font-family: 'Noto Sans Gujarati';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/noto-sans-gujarati/files/noto-sans-gujarati-gujarati-wght-normal.woff2')
+    format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC, U+A830-A839;
+}
+
+:root {
+  color-scheme: light;
+
+  --paper: #fbf6ec;
+  --paper-deep: #f3ebdb;
+  --line: #e6dcc9;
+  --line-strong: #cfc2a8;
+  --ink: #1d1a16;
+  --ink-soft: #4a4339;
+  --cream: #fff8ea;
+
+  --marigold: #f0a81c;
+  --lacquer: #b3261e;
+  --indigo: #222c63;
+  --jade: #0f5c4a;
+
+  --font:
+    'Noto Sans Gujarati', 'Be Vietnam Pro', 'Gujarati Sangam MN', 'Shruti', system-ui, sans-serif;
+  --display: 'Shrikhand', 'Noto Sans Gujarati', 'Gujarati Sangam MN', 'Shruti', sans-serif;
+
+  --gutter-left: max(20px, env(safe-area-inset-left, 0px));
+  --gutter-right: max(20px, env(safe-area-inset-right, 0px));
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --dock-space: calc(74px + max(10px, var(--safe-bottom)));
+  --column: 480px;
+
+  --ease-spring: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* A faint print texture. The browser draws it once and reuses it. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * On phones the page is always a scrolling page, even when it fits. A language switch can
+ * make a screen just long enough to start scrolling, and the iPhone test browser crashed when
+ * that happened during the morph. Phone scrollbars float over the page, so nothing shows.
+ */
+@media (pointer: coarse) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a,
+button {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Frame */
+
+.app {
+  position: relative;
+  max-width: var(--column);
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: var(--paper);
+  overflow-x: clip;
+}
+
+.app__main {
+  padding-bottom: calc(var(--dock-space) + 28px);
+}
+
+/* On a computer, the phone-width column sits on a darker sheet of paper. */
+@media (min-width: 560px) {
+  body {
+    background: #e7dcc6;
+  }
+
+  .app {
+    box-shadow: 0 0 60px rgb(29 26 22 / 0.14);
+  }
+}
+
+.screen {
+  /*
+   * Backwards, not both: once the slide-in ends, the screen keeps no transform, so a layer
+   * that fills the phone, like a photo or a card, covers the phone and not just this screen.
+   */
+  animation: screen-in 360ms var(--ease-settle) backwards;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--enter-x, 0px));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 32px var(--gutter-right) 0 var(--gutter-left);
+}
+
+.body--overlap {
+  position: relative;
+  padding-top: 0;
+  margin-top: -44px;
+}
+
+/* The top corner of every screen: the language switch, and Manage */
+
+.topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+/* Cream on every screen colour, so it is easy to spot and looks the same everywhere. */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 6px;
+  border-radius: 22px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px rgb(29 26 22 / 0.1),
+    0 4px 12px rgb(29 26 22 / 0.2);
+  transition: transform 180ms var(--ease-settle);
+}
+
+.lang-switch:active {
+  transform: scale(0.95);
+}
+
+/* The first letter of the language, like a stamp, so it can be recognised at a glance. */
+.lang-switch__mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+/* Scenes */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image: var(--grain);
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.scene__layer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The last layer is the page's own paper, so the picture melts into the page with no edge. */
+.scene__merge {
+  z-index: 2;
+}
+
+.scene__lanterns {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  width: 42%;
+  height: auto;
+  overflow: visible;
+}
+
+.lantern {
+  transform-box: view-box;
+}
+
+.lantern--a {
+  transform-origin: 88px 0;
+}
+
+.lantern--b {
+  transform-origin: 36px 0;
+}
+
+.lantern--c {
+  transform-origin: 140px 0;
+}
+
+.scene--live .scene__sun {
+  animation: rise 1400ms var(--ease-settle) both;
+}
+
+.scene--live .scene__plane {
+  animation: float 7s ease-in-out infinite alternate;
+}
+
+.scene--live .scene__drift-slow {
+  animation: drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.scene--live .scene__drift-fast {
+  animation: drift-back 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.scene--live .lantern--a {
+  animation: sway 6s ease-in-out infinite alternate;
+}
+
+.scene--live .lantern--b {
+  animation: sway 7.5s ease-in-out -2s infinite alternate;
+}
+
+.scene--live .lantern--c {
+  animation: sway 5s ease-in-out -1s infinite alternate;
+}
+
+.scene[data-paused] * {
+  animation-play-state: paused !important;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(44px);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes float {
+  from {
+    transform: translate(-5px, 4px);
+  }
+
+  to {
+    transform: translate(5px, -4px);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-16px);
+  }
+
+  to {
+    transform: translateX(16px);
+  }
+}
+
+@keyframes drift-back {
+  from {
+    transform: translateX(20px);
+  }
+
+  to {
+    transform: translateX(-20px);
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-2.2deg);
+  }
+
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+
+/* Today: the poster at the top */
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(400px, 50dvh, 480px);
+  overflow: hidden;
+  isolation: isolate;
+  color: #17302f;
+}
+
+.hero--sapa {
+  color: #1c2a55;
+}
+
+.hero--hanoi {
+  color: var(--cream);
+}
+
+.hero__text {
+  position: relative;
+  z-index: 2;
+  padding: 6px var(--gutter-right) 0 var(--gutter-left);
+}
+
+.hero > .topbar {
+  padding: calc(var(--safe-top) + 12px) var(--gutter-right) 0 var(--gutter-left);
+}
+
+.hero__date {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hero__big {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: clamp(6.75rem, 32vw, 8.75rem);
+  font-weight: 400;
+  line-height: 1.08;
+}
+
+.hero__big--word {
+  margin-top: 10px;
+  font-size: clamp(4rem, 20vw, 5.75rem);
+  line-height: 1.25;
+}
+
+/* English words are longer, and "Welcome" must fit the narrowest phone in one piece. */
+:root[lang='en'] .hero__big--word {
+  font-size: clamp(3.25rem, 17.5vw, 5.75rem);
+}
+
+.hero__label {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 1.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.manage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 22px;
+  background: rgb(29 26 22 / 0.86);
+  color: var(--cream);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: transform 180ms var(--ease-settle);
+}
+
+.manage-link:active {
+  transform: scale(0.95);
+}
+
+/* Scrolling, on phones that support it: the headline lifts away slower than the page. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero__text {
+      animation: hero-lift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 340px;
+    }
+
+    @keyframes hero-lift {
+      to {
+        transform: translateY(90px);
+        opacity: 0.15;
+      }
+    }
+  }
+}
+
+/* Today: the journey as a run of posters */
+
+.journey {
+  display: flex;
+  flex-direction: column;
+}
+
+.leg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0 18px 4px;
+}
+
+.leg::before {
+  content: '';
+  position: absolute;
+  left: 23px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px dashed var(--line-strong);
+}
+
+.leg:first-child::before {
+  top: 50%;
+}
+
+.leg:last-child::before {
+  bottom: 50%;
+}
+
+.leg__icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.leg__icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.leg__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.leg__when {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.poster {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--band);
+  color: var(--cream);
+  transition:
+    filter 300ms ease,
+    opacity 300ms ease;
+}
+
+.poster--da-nang {
+  --band: #0b5f6b;
+}
+
+.poster--departure {
+  --band: #8a3b1e;
+}
+
+.poster--sapa {
+  --band: #2c6a3e;
+}
+
+.poster--hanoi {
+  --band: #8e1f1a;
+}
+
+.poster.is-done {
+  filter: saturate(0.5);
+  opacity: 0.82;
+}
+
+.poster__art {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+
+.poster .scene__merge,
+.poster .scene__lanterns {
+  display: none;
+}
+
+.poster__now {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  padding: 5px 14px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.poster__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px 14px;
+}
+
+.poster__city {
+  min-width: 0;
+  font-family: var(--display);
+  font-size: 2.125rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.poster__meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.poster__meta strong {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* Colour headers */
+
+.masthead {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: calc(var(--safe-top) + 12px) var(--gutter-right) 32px var(--gutter-left);
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.masthead::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--grain);
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+.masthead--food {
+  --band: var(--marigold);
+  --on-band: var(--ink);
+}
+
+.masthead--show {
+  --band: var(--indigo);
+  --on-band: var(--cream);
+}
+
+.masthead--money {
+  --band: var(--jade);
+  --on-band: var(--cream);
+}
+
+.masthead--help {
+  --band: var(--lacquer);
+  --on-band: var(--cream);
+}
+
+.masthead--manage {
+  --band: var(--ink);
+  --on-band: var(--cream);
+}
+
+.masthead--overlap {
+  padding-bottom: 76px;
+}
+
+.masthead--page {
+  padding-bottom: 24px;
+}
+
+.masthead--page .masthead__title {
+  margin-top: 12px;
+  font-size: 2.375rem;
+  line-height: 1.3;
+}
+
+.topbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-right: auto;
+  padding: 0 18px 0 12px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--on-band) 16%, transparent);
+  color: var(--on-band);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 180ms var(--ease-settle);
+}
+
+.topbar__back:active {
+  transform: scale(0.95);
+}
+
+.topbar__back .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.masthead__title {
+  margin-top: 4px;
+  font-family: var(--display);
+  font-size: 3.75rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.masthead__lead {
+  max-width: 62%;
+  margin-top: 6px;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.masthead__art {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--safe-top) + 66px);
+  right: 8px;
+  width: 38%;
+  max-width: 176px;
+}
+
+.masthead__art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.masthead--food .masthead__art,
+.masthead--show .masthead__art,
+.masthead--help .masthead__art {
+  animation: art-in 620ms var(--ease-spring) both;
+}
+
+@keyframes art-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-4deg) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Sections and rows */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Anything that must be read quickly stays in the plain reading face. */
+.section__title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.rows {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.row__main {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.row__main .vi {
+  font-weight: 500;
+}
+
+.row__sub {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.row__aside {
+  flex: none;
+  max-width: 52%;
+  text-align: right;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.fine-print {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.status {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.status--on {
+  color: var(--jade);
+}
+
+.row__link {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--line-strong);
+}
+
+/*
+ * A door to another page: a pale row with a dark symbol and an arrow. Coloured tiles are cards
+ * to show someone, and rows with a big number are calls, so the three never look alike.
+ */
+.doors {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tiles + .doors {
+  margin-top: 4px;
+}
+
+.door {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 22px;
+  background: var(--cream);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 22px rgb(29 26 22 / 0.1);
+  transition: transform 220ms var(--ease-spring);
+}
+
+.door:active {
+  transform: scale(0.97);
+}
+
+.door__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.door__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.door__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.door__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.door__about {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.door > .icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* A website that needs internet, without it: greyed, and not a link */
+.door--off {
+  box-shadow: 0 0 0 2px var(--line-strong);
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+}
+
+.door--off .door__icon {
+  background: var(--ink-soft);
+}
+
+/* If something goes wrong: what to do, numbered, the most important first */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.steps__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 18px;
+  background: var(--cream);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.steps__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lacquer);
+  color: var(--cream);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.steps--planner .steps__item {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.steps--planner .steps__number {
+  background: var(--ink);
+}
+
+.guide-links {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.language-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 20px;
+  background: var(--paper-deep);
+}
+
+.language-row__label {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Plain buttons, in the reading face, big enough for any thumb. */
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  background: var(--paper-deep);
+  color: var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  transition: transform 200ms var(--ease-spring);
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button--primary {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.button--danger {
+  background: var(--lacquer);
+  color: var(--cream);
+}
+
+.button--quiet {
+  min-height: 52px;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* Food */
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.rule__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--marigold);
+}
+
+.rule--no .rule__mark {
+  background: var(--lacquer);
+  color: var(--cream);
+}
+
+.rule__mark .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.signs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.sign__board {
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: clamp(2.5rem, 12.5vw, 3.375rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.16);
+}
+
+/* Bolts in the corners, as on a real shop sign. */
+.sign__board::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 3px;
+  border: 1.5px solid currentColor;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.sign--red .sign__board {
+  background: #c8201c;
+  color: #ffd92e;
+  transform: rotate(-0.7deg);
+}
+
+.sign--blue .sign__board {
+  background: #0d3f96;
+  color: #ffffff;
+  transform: rotate(0.5deg);
+}
+
+.sign__caption {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.key-word {
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--paper-deep);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.key-word .vi {
+  font-weight: 800;
+  color: var(--lacquer);
+}
+
+.no-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f6dcd6;
+  color: var(--lacquer);
+}
+
+.no-mark .icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+/* A screen's one big card: the vegetarian card on Food, and Ask the price on Money */
+
+.deck-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 68px 22px 22px;
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: 0 -6px 18px rgb(29 26 22 / 0.2);
+  transition: transform 260ms var(--ease-spring);
+}
+
+.deck-card:active {
+  transform: translateY(-6px);
+}
+
+.deck-card__icon {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+.deck-card__icon .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.deck-card__title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.deck-card__vi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1rem;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+/* Show: one card filling the phone */
+
+.fullcard {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: var(--column);
+  margin-inline: auto;
+  overflow-y: auto;
+  padding: calc(var(--safe-top) + 10px) var(--gutter-right) calc(var(--safe-bottom) + 26px)
+    var(--gutter-left);
+  background: var(--card);
+  color: var(--on-card);
+}
+
+.fullcard__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding-right: 18px;
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.fullcard__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+}
+
+.fullcard__vi {
+  font-size: clamp(2.5rem, 11.5vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.fullcard__detail {
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.fullcard__foot {
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.fullcard__meaning {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fullcard__note {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+
+/* Food: the vegetarian card on its own, one tap away */
+.deck-card--alone {
+  box-shadow: 0 10px 24px rgb(15 92 74 / 0.28);
+}
+
+/* A card that asks: the local reads it, then taps an answer */
+.fullcard--ask .fullcard__vi {
+  font-size: clamp(2rem, 9vw, 2.75rem);
+}
+
+.fullcard--ask .fullcard__detail {
+  font-size: 1.1875rem;
+}
+
+.fullcard__question {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.replies__hint {
+  font-size: 1rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* All alike, big enough for a stranger's thumb */
+.reply {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  box-shadow: 0 6px 16px rgb(29 26 22 / 0.22);
+  transition: transform 200ms var(--ease-spring);
+}
+
+/* The answer, for the family: colour and a stamp first, then large words */
+.result {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* The rays spread past the card's edge, so trim them there rather than scroll. */
+.fullcard--answer {
+  overflow-x: hidden;
+}
+
+.result__badge {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.result__badge::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 460px;
+  height: 460px;
+  margin: -230px 0 0 -230px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--on-card) 13%, transparent) 0deg 7.5deg,
+    transparent 7.5deg 15deg
+  );
+  mask: radial-gradient(closest-side, #000 30%, transparent);
+  animation: rays-in 900ms cubic-bezier(0.25, 1, 0.4, 1) both;
+}
+
+@keyframes rays-in {
+  from {
+    opacity: 0;
+    transform: rotate(-40deg) scale(0.6);
+  }
+}
+
+.result__mark {
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: var(--on-card);
+  color: var(--card);
+  /* A thin ring inside the edge, like a rubber stamp. */
+  box-shadow:
+    inset 0 0 0 7px var(--on-card),
+    inset 0 0 0 10px var(--card),
+    0 10px 24px rgb(29 26 22 / 0.25);
+  transform: rotate(-8deg);
+  animation: stamp 520ms var(--ease-spring) both;
+}
+
+.result__mark .icon {
+  width: 76px;
+  height: 76px;
+  stroke-width: 3.2;
+}
+
+/* Plain reading face: this is a warning or an all-clear, read at a glance. */
+.result__words {
+  font-size: clamp(2.5rem, 11vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.result__next {
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.result__said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.result__chip {
+  padding: 3px 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent);
+  font-weight: 700;
+}
+
+.result__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The card that helps next, as a small ticket in its own colour */
+.next-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow:
+    0 0 0 2px rgb(255 248 234 / 0.7),
+    0 8px 20px rgb(29 26 22 / 0.25);
+  transition: transform 200ms var(--ease-spring);
+}
+
+.next-card__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-card) 16%, transparent);
+}
+
+.next-card__icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.next-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.next-card__label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+.next-card__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.next-card > .icon {
+  flex: none;
+}
+
+.again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  color: var(--on-card);
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  transition: transform 200ms var(--ease-spring);
+}
+
+.reply:active,
+.next-card:active,
+.again:active {
+  transform: scale(0.97);
+}
+
+/* "Where is…?" answers: two to a row, each with its arrow. Straight ahead and
+   "there isn't one" take the whole row. */
+.replies--ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.replies--ways .replies__hint,
+.replies--ways .reply--ahead,
+.replies--ways .reply:not(.reply--way) {
+  grid-column: 1 / -1;
+}
+
+.replies--ways .reply {
+  justify-content: center;
+  text-align: center;
+}
+
+.reply--way {
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.reply--ahead {
+  flex-direction: row;
+  gap: 12px;
+}
+
+.reply--way .icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.4;
+}
+
+/* An arrow answer: bigger than a stamp, and never tilted, so it points the right way. */
+.result__mark--way {
+  width: 168px;
+  height: 168px;
+  transform: none;
+  animation: way-in 520ms var(--ease-spring) both;
+}
+
+.result__mark--way .icon {
+  width: 108px;
+  height: 108px;
+  stroke-width: 2.6;
+}
+
+@keyframes way-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* Words on the signs that lead there, drawn as small cream sign boards */
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.look__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.look__words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.look__word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 76px;
+  padding: 8px 14px 6px;
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.28);
+}
+
+.look__vi {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.look__means {
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* Show: the groups after Food, as tiles two to a row */
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-title .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tiles__item {
+  display: flex;
+  animation: deal 560ms var(--ease-spring) both;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 136px;
+  padding: 16px 16px 18px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: 0 8px 18px rgb(29 26 22 / 0.2);
+  transition: transform 260ms var(--ease-spring);
+}
+
+/* A round sun in the corner, like a ticket's punched hole */
+.tile::after {
+  content: '';
+  position: absolute;
+  top: -22px;
+  right: -22px;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-card) 12%, transparent);
+}
+
+.tile:active {
+  transform: scale(0.97);
+}
+
+/* A last tile on its own fills the row, with its symbol beside the words. */
+.tiles__item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.tiles__item:last-child:nth-child(odd) .tile {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 92px;
+  /* Clear of the round mark in the corner */
+  padding-right: 56px;
+}
+
+.tile__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-card) 16%, transparent);
+}
+
+.tile__icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.tile__title {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+/* Food: a line under a section title, saying what to do */
+.section__lead {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.subhead {
+  margin-top: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Food: one tab per city, inked like a stamp when chosen */
+.city-tabs {
+  display: grid;
+  grid-template-columns: repeat(var(--cities, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+
+.city-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  transition:
+    background 200ms,
+    color 200ms;
+}
+
+.city-tab[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.city-tab__name {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.city-tab__here {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--lacquer);
+}
+
+.city-tab[aria-pressed='true'] .city-tab__here {
+  color: var(--marigold);
+}
+
+/* Food: places to eat, as tickets with a band of colour down the side */
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.place {
+  --band: #1b6e38;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 16px 24px;
+  border-radius: 18px;
+  background: var(--cream);
+  box-shadow:
+    inset 8px 0 0 var(--band),
+    0 6px 16px rgb(29 26 22 / 0.14);
+}
+
+.place--mixed {
+  --band: var(--marigold);
+}
+
+.place__top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.place__name {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.place__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  background: var(--band);
+  color: var(--cream);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.place--mixed .place__badge {
+  color: var(--ink);
+}
+
+.place__badge .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.6;
+}
+
+.place__kind {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.place__near,
+.place__note {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.place__note {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.place__hours {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.place__hours .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.place__address {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--paper-deep);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.place__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.place__driver,
+.place__map {
+  display: inline-flex;
+  flex: 1 1 140px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.place__driver {
+  flex: 3 1 170px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.3);
+  transition: transform 160ms var(--ease-spring);
+}
+
+.place__driver:active {
+  transform: translateY(2px);
+}
+
+.place__map {
+  flex: 2 1 100px;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+
+.place__map--off {
+  border-style: dashed;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.place__driver .icon,
+.place__map .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* Food: a warning in a box, such as Sapa having no fully vegetarian place */
+.food-note {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fcefd2;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.food-note .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  color: #9a5b00;
+}
+
+/* Food: the dishes on a chalk menu board in a wooden frame */
+.menu-board {
+  padding: 6px 18px;
+  border: 7px solid #8a5a32;
+  border-radius: 18px;
+  background: var(--grain), #1e3a2f;
+  color: var(--cream);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 248 234 / 0.08),
+    0 10px 22px rgb(29 26 22 / 0.25);
+}
+
+.menu-board__item + .menu-board__item {
+  border-top: 2px dashed rgb(255 248 234 / 0.28);
+}
+
+.dish {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding-block: 12px;
+}
+
+.dish__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dish__vi {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.dish__about {
+  font-size: 1rem;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.dish > .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  opacity: 0.8;
+}
+
+/* Food: things that look safe but usually aren't */
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.warning {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 14px;
+  background: #fcefd2;
+  box-shadow: inset 6px 0 0 var(--marigold);
+}
+
+.warning__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.warning__mark .icon {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.4;
+}
+
+.warning__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.warning__vi {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.warning__about {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.warning__ask {
+  margin-top: 4px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.warning__ask .vi {
+  font-size: 1.125rem;
+}
+
+/* Food: the packed meals */
+.food-plan {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.food-plan .icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--jade);
+}
+
+.food-tip {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+/* A card for a driver: the sentence, then the address large and plain on cream */
+.fullcard--address .fullcard__vi {
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+}
+
+.address__name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.address__street {
+  font-size: clamp(1.875rem, 8.5vw, 2.375rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.address__area {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.address__phone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.address__phone .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* The card grows out of its place in the deck. */
+::view-transition-group(*) {
+  animation-duration: 440ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.4, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+/* Money */
+
+.rate {
+  margin-top: 8px;
+}
+
+.rate__label {
+  max-width: 62%;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.rate__value {
+  margin-top: 2px;
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.rate__date {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  opacity: 0.88;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.note {
+  --print: color-mix(in srgb, var(--note-ink) 30%, transparent);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: calc(var(--note-height) * 1.36px);
+  padding: 12px 18px;
+  border-radius: 7px;
+  background-color: var(--note);
+  background-image: repeating-radial-gradient(
+    circle at 82% 50%,
+    transparent 0 5px,
+    rgb(255 255 255 / 0.2) 5px 6px
+  );
+  color: var(--note-ink);
+}
+
+/* The fine printed border every banknote has. */
+.note::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--print);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.note__face {
+  min-width: 0;
+}
+
+.note__value {
+  display: block;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.note__name {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.note__rupees {
+  flex: none;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.caution {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.caution__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--marigold);
+}
+
+.caution__text {
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.notes--pair {
+  margin-top: 8px;
+}
+
+/* An old rate stands out in amber, so nobody trusts it by mistake. */
+.rate__date--old {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--marigold);
+  color: var(--ink);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.rate__date--old .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* Money: the price pad, one tap away */
+.deck-card--price {
+  box-shadow: 0 10px 24px rgb(150 100 0 / 0.3);
+}
+
+.usual__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #dcebe5;
+  color: var(--jade);
+}
+
+.usual__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.usual__per {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.usual__rupees {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* How much?: a number pad the seller types the price on, like a shop's calculator */
+.pad {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.fullcard--pad .fullcard__vi {
+  font-size: clamp(2rem, 9vw, 2.75rem);
+}
+
+.fullcard--pad .fullcard__detail {
+  margin-top: 4px;
+  font-size: 1.1875rem;
+}
+
+.pad__display {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 76px;
+  padding: 8px 18px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: inset 0 2px 6px rgb(29 26 22 / 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+.pad__amount {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.25rem, 11vw, 3rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* Faint until it's a whole price, 1.000 đ or more. */
+.pad__display--empty .pad__amount {
+  opacity: 0.45;
+}
+
+.pad__unit {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.pad__hint {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.pad__hint:empty {
+  display: none;
+}
+
+.pad__keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pad__key {
+  display: grid;
+  place-items: center;
+  min-height: 58px;
+  border-radius: 16px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.28);
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-settle);
+}
+
+.pad__key:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgb(29 26 22 / 0.28);
+}
+
+.pad__key--delete .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.pad__done {
+  min-height: 64px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 1.5rem;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgb(29 26 22 / 0.3);
+  touch-action: manipulation;
+  transition:
+    transform 200ms var(--ease-spring),
+    opacity 200ms;
+}
+
+.pad__done[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+.pad__done:active {
+  transform: scale(0.97);
+}
+
+/* How much?: the price for the family, rupees first, in the plain reading face */
+.fullcard--price .result {
+  flex: none;
+}
+
+.price__about {
+  margin-bottom: -12px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.price__rupees {
+  font-size: clamp(3.25rem, 16vw, 4.5rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.price__lakhs {
+  font-weight: 700;
+}
+
+/* The fair-price check: what it's for, then green, amber or red */
+.fair {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.fair__title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.fair__items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fair__items > li {
+  display: flex;
+}
+
+.fair__item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--on-card) 14%, transparent);
+  color: var(--on-card);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  transition: transform 200ms var(--ease-spring);
+}
+
+.fair__item[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgb(29 26 22 / 0.25);
+}
+
+.fair__item:active {
+  transform: scale(0.97);
+}
+
+.fair__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.fair__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.fair__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fair__per {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 16px rgb(29 26 22 / 0.22);
+  scroll-margin-block: 24px;
+}
+
+.verdict__for {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.verdict__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card) 30%, transparent);
+}
+
+.verdict__icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.verdict__amount {
+  white-space: nowrap;
+}
+
+.verdict__words {
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.verdict__range,
+.verdict__next {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.verdict__range {
+  font-weight: 600;
+}
+
+/* The budget, at the top of Money: an ink ticket with a marigold bar */
+.spend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: 0 10px 24px rgb(29 26 22 / 0.25);
+}
+
+.spend-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.spend-card__title {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.spend-card__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.spend-card__cash {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.spend-card__add,
+.sheet__save {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+/* Spent against the budget. Money stays in the plain reading face. */
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.masthead .budget {
+  margin-top: 12px;
+}
+
+.budget__spent {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.budget__big {
+  display: block;
+  font-size: clamp(2.25rem, 10vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget__bar {
+  position: relative;
+  overflow: hidden;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.budget__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--share) * 100%);
+  border-radius: inherit;
+  background: var(--marigold);
+}
+
+.budget__bar--over::after {
+  background: #f26b5b;
+}
+
+.budget__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.budget__left--over {
+  color: #ffb4a8;
+}
+
+.budget__left .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.budget__rupees {
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* The spend log */
+.breakdown {
+  border-top: 1px solid var(--line);
+}
+
+.breakdown > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.breakdown > li > span:last-child {
+  flex: none;
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.entries {
+  border-top: 1px solid var(--line);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.entry__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.entry__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entry__name {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.entry__note {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.entry__sub {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.entry__amount {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry__rupees {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.day-log + .day-log {
+  margin-top: 22px;
+}
+
+.day-log__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.day-log__city {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.day-log__total {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Cash in hand, and how much each city needs */
+.cash-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--paper-deep);
+}
+
+.cash-now__label {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.cash-now__amount {
+  color: var(--ink);
+  font-size: clamp(2rem, 9vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-now__rupees {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.cash-now__warning,
+.city-cash__bring {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--lacquer);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.cash-now__warning .icon,
+.city-cash__bring .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.cash-now__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cash-now .button {
+  padding-inline: 10px;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+
+.city-cash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.city-cash {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.city-cash--now {
+  box-shadow: inset 0 0 0 3px var(--jade);
+}
+
+.city-cash__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.city-cash__name {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.city-cash__badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--jade);
+  color: var(--cream);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.city-cash__need {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.city-cash__tip {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.habits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.habits > li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.habits > li::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--marigold);
+}
+
+/* A spend log form: an ink card with a short pad, so a spend goes in within seconds */
+.sheet {
+  gap: 12px;
+}
+
+.sheet__title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.sheet__hint {
+  margin-top: -6px;
+  font-size: 1rem;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+
+.sheet__amount {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: inset 0 2px 6px rgb(29 26 22 / 0.18);
+  font-size: clamp(2rem, 10vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet__amount--empty {
+  color: color-mix(in srgb, var(--ink) 45%, var(--cream));
+}
+
+/* The đ or ₹ switch on the left, and the amount in rupees on the right */
+.sheet__under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: -4px;
+}
+
+.sheet__equal {
+  margin-left: auto;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.sheet__keys {
+  gap: 8px;
+}
+
+.sheet__keys .pad__key {
+  min-height: 52px;
+  font-size: 1.5rem;
+}
+
+.sheet__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet__label {
+  float: none;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.sheet__note {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.125rem;
+}
+
+.sheet__check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sheet__check input {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--marigold);
+}
+
+/*
+ * Save sits in a band at the bottom of the screen until the form is scrolled to its end.
+ * The band reaches over the card's bottom padding, so nothing shows underneath it.
+ */
+.sheet__bar {
+  --below: calc(var(--safe-bottom) + 26px);
+  position: sticky;
+  bottom: calc(-1 * var(--below));
+  z-index: 1;
+  flex: none;
+  margin: 0 calc(-1 * var(--gutter-right)) calc(-1 * var(--below)) calc(-1 * var(--gutter-left));
+  padding: 12px var(--gutter-right) var(--below) var(--gutter-left);
+  background: var(--card);
+  border-top: 1px solid color-mix(in srgb, var(--on-card) 16%, transparent);
+}
+
+.sheet__save {
+  width: 100%;
+}
+
+.sheet .button--quiet {
+  color: var(--on-card);
+  opacity: 0.88;
+}
+
+/* What a spend was for: three to a row, the chosen one on cream */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--on-card) 14%, transparent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform 200ms var(--ease-spring);
+}
+
+.chip[aria-pressed='true'],
+.segmented__option[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgb(29 26 22 / 0.25);
+}
+
+.chip:active,
+.segmented__option:active {
+  transform: scale(0.97);
+}
+
+/* Two choices side by side, like a switch */
+.segmented {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--on-card) 14%, transparent);
+}
+
+.segmented__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  transition: transform 200ms var(--ease-spring);
+}
+
+.segmented--small {
+  flex: none;
+  padding: 3px;
+  border-radius: 14px;
+}
+
+.segmented--small .segmented__option {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 2px 8px;
+  border-radius: 11px;
+  font-size: 1.375rem;
+}
+
+/* How much?: the price goes straight into the spend log. */
+.again--log {
+  background: var(--on-card);
+  color: var(--card);
+  box-shadow: none;
+}
+
+/* Help */
+
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.call {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 14px 20px 14px 16px;
+  border-radius: 22px;
+  background: var(--cream);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 22px rgb(29 26 22 / 0.1);
+  transition: transform 220ms var(--ease-spring);
+}
+
+.call:active {
+  transform: scale(0.97);
+}
+
+.call__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--lacquer);
+  color: var(--cream);
+}
+
+.call__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.call__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.call__number {
+  flex: none;
+  font-size: 2.625rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--lacquer);
+}
+
+/* Today: the day's plan, what is next, and what to wear */
+.plan-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.plan-weather .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.plan-weather--clear {
+  background: #fbe7b8;
+  color: var(--ink);
+}
+
+.plan-weather--rain {
+  background: var(--indigo);
+  color: var(--cream);
+}
+
+.plan-next {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--jade);
+  color: var(--cream);
+}
+
+.plan-next__label {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.plan-next__what {
+  margin-top: 2px;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-item {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-item:first-child {
+  border-top: none;
+}
+
+.plan-item--done {
+  opacity: 0.55;
+}
+
+.plan-item--now {
+  margin: 0 -10px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border-top-color: transparent;
+  background: var(--paper-deep);
+  box-shadow: inset 4px 0 0 var(--jade);
+}
+
+.plan-item--now + .plan-item {
+  border-top-color: transparent;
+}
+
+.plan-item__time {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.plan-item__what {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plan-item__icon {
+  flex: none;
+  padding-top: 2px;
+}
+
+.plan-item__icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.plan-item__where {
+  margin-top: 2px;
+  font-size: 1.0625rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.plan-item__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.comfort,
+.plan-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.comfort--easy {
+  background: #1b6e38;
+  color: var(--cream);
+}
+
+.comfort--medium {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.comfort--hard {
+  background: var(--lacquer);
+  color: var(--cream);
+}
+
+.plan-mark {
+  background: var(--paper-deep);
+}
+
+.plan-mark .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.plan-updated {
+  margin-top: 12px;
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.plan-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin-top: 14px;
+}
+
+.plan-switch {
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 2px solid var(--indigo);
+  border-radius: 14px;
+  color: var(--indigo);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.wear {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wear__item {
+  position: relative;
+  padding-left: 22px;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.wear__item::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--jade);
+}
+
+/* Help: the family's medicines, each a tile that opens a card for the pharmacist */
+.medicine-group + .medicine-group,
+.medicine-group + .numbers-note {
+  margin-top: 18px;
+}
+
+.medicine-group__who {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.medicine-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.medicine-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.18);
+}
+
+.medicine-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
+}
+
+.medicine-tile__icon .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.medicine-tile__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.medicine-tile__name {
+  font-size: 1.3125rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.medicine-tile__use {
+  font-size: 1.0625rem;
+  opacity: 0.92;
+}
+
+/* On the card: the medicine, for the pharmacist, on a pale panel so the name stands out. */
+.medicine {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.medicine__label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.medicine__name {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.medicine__dose,
+.medicine__use {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.fullcard__note--alone {
+  font-size: 1.25rem;
+}
+
+.field__select {
+  appearance: auto;
+}
+
+/* Help: send my location to the family, with the place typed into the message */
+.alert-button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 92px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 22px;
+  background: #1b6e38;
+  color: var(--cream);
+  text-align: left;
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+  transition: transform 220ms var(--ease-spring);
+}
+
+.alert-button:active {
+  transform: scale(0.97);
+}
+
+.alert-button__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: #1b6e38;
+}
+
+.alert-button__icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.alert-button__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alert-button__title {
+  font-size: 1.3125rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.alert-button__sub {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.alert-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--paper-deep);
+}
+
+.alert-status {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.alert-sends {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.alert-send {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alert-send__who {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.alert-send__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.alert-send__chat,
+.alert-send__sms {
+  display: inline-flex;
+  flex: 1 1 130px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.alert-send__chat {
+  background: #1b6e38;
+  color: var(--cream);
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.3);
+}
+
+.alert-send__sms {
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+
+.alert-again {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 8px 4px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Today: the daily "we're fine" message to someone at home */
+.fine {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 22px;
+  background: var(--jade);
+  color: var(--cream);
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+}
+
+.fine--sent {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.fine--empty {
+  display: block;
+  min-height: 0;
+  background: var(--paper-deep);
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.fine__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--jade);
+}
+
+.fine--sent .fine__icon {
+  background: #1b6e38;
+  color: var(--cream);
+}
+
+.fine__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fine__title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.fine__sub {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.fine > .icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* Help: "I'm lost", first on the screen, yellow like a road sign over the red */
+.lost-button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 108px;
+  padding: 18px 16px 18px 18px;
+  border-radius: 24px;
+  background: var(--card, var(--marigold));
+  color: var(--on-card, var(--ink));
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    0 10px 26px rgb(29 26 22 / 0.28);
+  transition: transform 220ms var(--ease-spring);
+}
+
+.lost-button:active {
+  transform: scale(0.97);
+}
+
+.lost-button__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--marigold);
+}
+
+.lost-button__icon .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.lost-button__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lost-button__title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.lost-button__sub {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.lost-button > .icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+/* The doctor's tiles: eleven of them, so shorter than the Show tiles */
+.tiles--compact .tile {
+  gap: 10px;
+  min-height: 108px;
+  padding: 14px 14px 16px;
+}
+
+.tiles--compact .tile__icon {
+  width: 44px;
+  height: 44px;
+}
+
+.tiles--compact .tile__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.tiles--compact .tile__title {
+  font-size: 1.125rem;
+}
+
+/* A card that can be serious: a warning for the family above the Vietnamese */
+.urgent {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+}
+
+.urgent__words {
+  display: flex;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.urgent__words .icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  color: var(--lacquer);
+}
+
+.urgent__call {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--lacquer);
+  color: var(--cream);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+/* Hospitals: tickets like the places to eat, with a red band */
+.place--hospital {
+  --band: var(--lacquer);
+}
+
+.place__label {
+  align-self: flex-start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Calling comes first and is green, like the call button on any phone. */
+.place__call {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #1b6e38;
+  color: var(--cream);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.3);
+}
+
+.place__call .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.place__call-number {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Numbers: one cream ticket each, with Call and WhatsApp */
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 16px rgb(29 26 22 / 0.1);
+}
+
+.contact__name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.contact__about,
+.contact__extra {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.contact__extra {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.contact__number {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.contact__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.contact__call,
+.contact__chat {
+  display: inline-flex;
+  flex: 1 1 130px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.contact__call {
+  background: #1b6e38;
+  color: var(--cream);
+  box-shadow: 0 4px 0 rgb(29 26 22 / 0.3);
+}
+
+.contact__chat {
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+
+.contact__chat--off {
+  border-style: dashed;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.contact__call .icon,
+.contact__chat .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.numbers-note {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--paper-deep);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* "I'm lost": what to do first, then the card for a local, then the family's numbers */
+.fullcard--lost .fullcard__main {
+  flex: none;
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.fullcard--lost .fullcard__vi {
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+}
+
+.lost-steps {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--on-card) 10%, transparent);
+}
+
+.lost-steps__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.lost-steps__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--on-card);
+  color: var(--card);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* "I'm lost": the way to the arrow, in the blue of every "which way?" answer */
+.walk-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 22px;
+  background: #1c4d8c;
+  color: var(--cream);
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+  transition: transform 220ms var(--ease-spring);
+}
+
+.walk-button:active {
+  transform: scale(0.97);
+}
+
+.walk-button__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: #1c4d8c;
+}
+
+.walk-button__icon .icon {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.6;
+}
+
+.walk-button__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.walk-button__title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.walk-button__sub {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.walk-button > .icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* The walk-back arrow: where to, one big arrow, and how far */
+.walk__where {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.walk__to {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+.walk__title {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.walk__name {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.walk__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.walk__choice {
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 2px solid var(--on-card);
+  border-radius: 14px;
+  color: var(--on-card);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.walk__choice[aria-pressed='true'] {
+  background: var(--on-card);
+  color: var(--card);
+}
+
+.walk__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.walk__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.walk__dial {
+  display: grid;
+  place-items: center;
+  width: min(62vw, 250px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--on-card) 14%, transparent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--on-card) 40%, transparent);
+}
+
+.walk__arrow {
+  width: 74%;
+  height: 74%;
+  fill: var(--on-card);
+  transition: transform 160ms linear;
+}
+
+.walk__dial--here {
+  background: #1b6e38;
+  box-shadow: none;
+  color: var(--cream);
+}
+
+.walk__dial--here .icon {
+  width: 46%;
+  height: 46%;
+  stroke-width: 2.6;
+}
+
+.walk__distance {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.walk__metres {
+  font-size: clamp(3rem, 16vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.walk__away {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.walk__words {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.walk__hint {
+  max-width: 30ch;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.walk__hint--alone {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.walk__weak {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--marigold);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.walk__weak .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.walk__start,
+.walk__next,
+.walk__map {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.walk__start {
+  align-self: stretch;
+  min-height: 84px;
+  background: var(--on-card);
+  color: var(--card);
+  font-size: 1.75rem;
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.3);
+}
+
+.walk__next {
+  align-self: stretch;
+  background: var(--on-card);
+  color: var(--card);
+}
+
+.walk__map {
+  flex: none;
+  border: 2px solid var(--on-card);
+  color: var(--on-card);
+}
+
+.lost-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lost-number {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgb(29 26 22 / 0.25);
+}
+
+.lost-number__who {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.lost-number__phone {
+  font-size: clamp(1.875rem, 9vw, 2.375rem);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.lost-number__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.lost-number__call,
+.lost-number__chat {
+  display: inline-flex;
+  flex: 1 1 120px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.lost-number__call {
+  background: #1b6e38;
+  color: var(--cream);
+}
+
+.lost-number__chat {
+  border: 2px solid var(--ink);
+}
+
+.lost-number__call .icon,
+.lost-number__chat .icon {
+  flex: none;
+}
+
+.lost-empty {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Manage: the emergency details form, on paper */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form__legend {
+  float: none;
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.form__hint {
+  margin-top: -6px;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.field__input {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 2px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1875rem;
+}
+
+.field__input:focus-visible {
+  border-color: var(--ink);
+  outline-offset: 1px;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--lacquer);
+}
+
+.field__problem {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--lacquer);
+}
+
+.field__hint {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* A box for two lines, such as an address */
+.field__input--lines {
+  min-height: 92px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+/* "Use where I am now", under the coordinates it fills in */
+.button--here {
+  justify-content: flex-start;
+  min-height: 56px;
+  border: 2px solid var(--ink);
+  background: transparent;
+  font-size: 1.0625rem;
+  text-align: left;
+}
+
+.button--here[disabled] {
+  opacity: 0.6;
+}
+
+.button--here .icon {
+  flex: none;
+}
+
+.field__finding,
+.field__found {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.field__found {
+  color: #1b6e38;
+}
+
+/* The meeting point as it stands, above the boxes that set a new one */
+.meeting-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.meeting-now__label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.meeting-now__name {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.meeting-now__when {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.meeting-now .button--quiet {
+  align-self: flex-start;
+  min-height: 48px;
+  padding-inline: 0;
+  color: var(--lacquer);
+}
+
+.form__saved {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #e3f0e6;
+  color: #1b6e38;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* The dock: the five main buttons */
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) max(10px, var(--safe-bottom))
+    max(10px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+
+/* Content fades into the paper as it reaches the dock, so nothing peeks out underneath. */
+.dock::before {
+  content: '';
+  position: absolute;
+  inset: -22px 0 0;
+  background: linear-gradient(to bottom, rgb(251 246 236 / 0), var(--paper) 58%);
+  pointer-events: none;
+}
+
+.dock__tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr));
+  padding: 5px;
+  border-radius: 26px;
+  background: var(--ink);
+  box-shadow:
+    0 12px 30px rgb(29 26 22 / 0.3),
+    0 2px 6px rgb(29 26 22 / 0.22);
+  pointer-events: auto;
+}
+
+.dock__pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / var(--tabs, 5));
+  border-radius: 21px;
+  background: var(--pill);
+  transform: translateX(calc(var(--active) * 100%));
+  transition:
+    transform 440ms var(--ease-spring),
+    background-color 280ms ease;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 64px;
+  color: #dcd3c2;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  user-select: none;
+  transition: color 220ms ease;
+}
+
+.tab[aria-current='page'] {
+  color: var(--on-pill);
+  font-weight: 700;
+}
+
+.tab .icon {
+  transition: transform 200ms var(--ease-spring);
+}
+
+.tab:active .icon {
+  transform: scale(0.84);
+}
+
+.tab[aria-current='page'] .icon {
+  stroke-width: 2.4;
+}
+
+/* Things arrive one after another, as if dealt onto a table. */
+
+.calls > li {
+  animation: deal 560ms var(--ease-spring) both;
+}
+
+.notes:not(.notes--pair) .note {
+  animation: lay-down 480ms var(--ease-settle) both;
+}
+
+.calls > li:nth-child(2),
+.note:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.calls > li:nth-child(3),
+.note:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.note:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.note:nth-child(5) {
+  animation-delay: 180ms;
+}
+
+.note:nth-child(6) {
+  animation-delay: 225ms;
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lay-down {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:root[data-morphing] .screen,
+:root[data-morphing] .tiles__item {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One booking, person or paper: a cream ticket */
+.docs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--cream);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 16px rgb(29 26 22 / 0.1);
+}
+
+/* The pages of one ticket or paper, on black, for showing at a counter */
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(12px + var(--safe-top)) 0 calc(24px + var(--safe-bottom));
+  background: #111;
+  color: var(--cream);
+}
+
+/* Two dates side by side, in the trip form */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* The answer under "Convert a price" */
+.converter {
+  display: block;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
